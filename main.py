@@ -1,89 +1,80 @@
 import io
 
+import qrcode
 import streamlit as st
-from barcode import Code128
-from barcode.writer import ImageWriter
+from qrcode.constants import ERROR_CORRECT_M
 
 
 st.set_page_config(
-    page_title="Generator Barcode",
-    page_icon="🏷️",
+    page_title="QR Code Generator",
     layout="centered",
 )
 
-st.title("Generator Barcode dari String")
+st.title("QR Code Generator")
 st.write(
-    "Masukkan kata atau kalimat, lalu tekan tombol **Generate Barcode**. "
-    "Saat barcode dipindai, scanner akan menampilkan teks yang dimasukkan."
+    "Masukkan kata atau kalimat yang ingin disimpan di dalam QR Code, "
+    "kemudian tekan tombol **Generate QR Code**."
 )
 
-with st.form("barcode_form"):
+with st.form("qr_code_form"):
     input_text = st.text_area(
-        "Teks barcode",
-        placeholder="Contoh: Pengiriman Barang Nomor INV-2026-001",
-        height=120,
-        help="Gunakan teks yang ringkas agar barcode tetap mudah dipindai.",
+        "Teks QR Code",
+        placeholder="Contoh: Selamat datang di aplikasi kami",
+        height=140,
+        help="Teks dapat berupa kata, kalimat, URL, nomor, atau kombinasi karakter.",
     )
+
     generate_button = st.form_submit_button(
-        "Generate Barcode",
+        "Generate QR Code",
         type="primary",
         use_container_width=True,
     )
 
 if generate_button:
-    cleaned_text = input_text.strip()
+    text = input_text.strip()
 
-    if not cleaned_text:
-        st.warning("Silakan masukkan kata atau kalimat terlebih dahulu.")
+    if not text:
+        st.warning("Silakan masukkan teks terlebih dahulu.")
     else:
         try:
-            barcode_buffer = io.BytesIO()
+            qr = qrcode.QRCode(
+                version=None,
+                error_correction=ERROR_CORRECT_M,
+                box_size=12,
+                border=4,
+            )
+            qr.add_data(text)
+            qr.make(fit=True)
 
-            barcode = Code128(
-                cleaned_text,
-                writer=ImageWriter(),
+            qr_image = qr.make_image(
+                fill_color="black",
+                back_color="white",
             )
 
-            barcode.write(
-                barcode_buffer,
-                options={
-                    "format": "PNG",
-                    "module_width": 0.25,
-                    "module_height": 15.0,
-                    "quiet_zone": 6.5,
-                    "font_size": 10,
-                    "text_distance": 5.0,
-                    "write_text": True,
-                    "dpi": 300,
-                },
-            )
+            image_buffer = io.BytesIO()
+            qr_image.save(image_buffer, format="PNG")
+            qr_png = image_buffer.getvalue()
 
-            barcode_png = barcode_buffer.getvalue()
+            st.success("QR Code berhasil dibuat.")
 
-            st.success("Barcode berhasil dibuat.")
-            st.image(
-                barcode_png,
-                caption=f"Isi barcode: {cleaned_text}",
-                use_container_width=True,
-            )
+            left_column, center_column, right_column = st.columns([1, 3, 1])
+            with center_column:
+                st.image(
+                    qr_png,
+                    caption="Hasil QR Code",
+                    use_container_width=True,
+                )
 
             st.download_button(
-                label="Download Barcode PNG",
-                data=barcode_png,
-                file_name="barcode.png",
+                label="Download QR Code PNG",
+                data=qr_png,
+                file_name="qr_code.png",
                 mime="image/png",
                 use_container_width=True,
             )
 
-            st.info(
-                "Catatan: semakin panjang teks, semakin lebar dan padat barcode yang dihasilkan. "
-                "Untuk hasil pemindaian terbaik, gunakan teks yang singkat."
-            )
+            with st.expander("Lihat isi QR Code"):
+                st.code(text, language=None)
 
-        except UnicodeEncodeError:
-            st.error(
-                "Code 128 tidak mendukung karakter tertentu pada teks tersebut. "
-                "Gunakan huruf Latin, angka, spasi, dan tanda baca standar."
-            )
         except Exception as error:
-            st.error(f"Barcode gagal dibuat: {error}")
+            st.error(f"QR Code gagal dibuat: {error}")
